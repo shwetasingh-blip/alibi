@@ -22,9 +22,10 @@ type Props = {
   badges: number;
   score: number;
   onContinue: () => void;
+  feedback: React.ReactNode;
 };
 
-export default function ResultScreen({ result, points, level, badges, score, onContinue }: Props) {
+export default function ResultScreen({ result, points, level, badges, score, onContinue, feedback }: Props) {
   const cfg = levelConfig(level);
   const gameOver = badges <= 0;
   const finished = result.solved && level >= 3;
@@ -94,6 +95,8 @@ export default function ResultScreen({ result, points, level, badges, score, onC
           </>
         )}
       </section>
+
+      {feedback}
 
       <button onClick={() => { sfx.paper(); onContinue(); }} className="shine glow press sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-xl bg-amber py-4 font-type text-xl text-ink shadow-xl shadow-black/50 active:scale-[0.98]">
         {gameOver ? "See final score" : finished ? "Finish" : result.solved ? `Next case: Level ${level + 1}` : "Try a new case"}

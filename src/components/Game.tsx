@@ -13,6 +13,8 @@ import { sfx } from "@/lib/sfx";
 import { ACHIEVEMENTS, AchievementId, addXP, getAchievements, getXP, rankFor } from "@/lib/progress";
 import { achieve, Confetti, CountUp, floatText, FxLayer, toast } from "./fx";
 import type { PublicSuspect } from "@/lib/types";
+import FeedbackSheet, { FeedbackCard } from "./Feedback";
+import { countCase, feedbackGiven, track } from "@/lib/player";
 
 export type Msg = {
   q: string;
@@ -36,6 +38,10 @@ export type ActiveCase = {
   hintsUsed: number;
   hints: string[];
   transcripts: Record<string, Msg[]>;
+  /** Written by the AI (false = a hand-written offline case). */
+  aiCase?: boolean;
+  /** When the player left the briefing, for playtest timing. */
+  startedAt?: number;
 };
 
 type Run = {
@@ -69,6 +75,8 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 
 export default function Game() {
   const [phase, setPhase] = useState<Phase>("welcome");
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [fbGiven, setFbGiven] = useState(false);
   const [run, setRun] = useState<Run>(freshRun);
   const [active, setActive] = useState<ActiveCase | null>(null);
   const [result, setResult] = useState<(AccuseResult & { points: ReturnType<typeof casePoints> | null }) | null>(null);
@@ -85,6 +93,7 @@ export default function Game() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBest(Number(localStorage.getItem(BEST_KEY)) || 0);
     setDebug(new URLSearchParams(window.location.search).has("debug"));
+    setFbGiven(feedbackGiven());
     try {
       const saved = JSON.parse(sessionStorage.getItem(SAVE_KEY) ?? "null");
       if (saved && RESUMABLE.includes(saved.phase) && saved.active) {
@@ -176,6 +185,7 @@ export default function Game() {
           hintsUsed: 0,
           hints: [],
           transcripts: {},
+          aiCase: !data.fallbackKey,
         });
         setPhase("briefing");
       } catch (e) {
@@ -312,6 +322,20 @@ export default function Game() {
     }
     setVerdict({ suspect, outcome: res.solved ? "right" : "wrong" });
     sfx.stamp();
+    countCase();
+    track("case", {
+      level: cfg.level,
+      title: active.view.title,
+      solved: res.solved,
+      culpritCorrect: res.culpritCorrect,
+      clueCorrect: res.clueCorrect,
+      questionsUsed: cfg.questions - active.questionsLeft,
+      questionsMax: cfg.questions,
+      hintsUsed: active.hintsUsed,
+      secondsTaken: active.startedAt ? Math.min(7200, Math.round((Date.now() - active.startedAt) / 1000)) : 0,
+      score: run.score + (res.solved ? casePoints(cfg, active.questionsLeft, active.timeLeft).total : 0),
+      aiCase: active.aiCase !== false,
+    });
     setTimeout(() => (res.solved ? sfx.success() : sfx.fail()), 250);
     if (!res.solved) setTimeout(() => sfx.badge(), 900);
     const points = res.solved ? casePoints(cfg, active.questionsLeft, active.timeLeft) : null;
@@ -371,11 +395,28 @@ export default function Game() {
     <main className="grain mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
       <FxLayer />
       {verdict && <VerdictOverlay suspect={verdict.suspect} outcome={verdict.outcome} />}
-      {phase === "welcome" && <Welcome best={best} onStart={startGame} />}
+      {feedbackOpen && (
+        <FeedbackSheet
+          onClose={() => {
+            setFeedbackOpen(false);
+            setFbGiven(feedbackGiven());
+          }}
+        />
+      )}
+      {phase === "welcome" && <Welcome best={best} onStart={startGame} onFeedback={() => setFeedbackOpen(true)} />}
       {phase === "loading" && (
         <Loading level={run.level} note={loadingNote} error={error} onRetry={() => openCase(run, run.level)} onQuit={() => setPhase("welcome")} />
       )}
-      {phase === "briefing" && active && <Briefing view={active.view} level={run.level} onStart={() => setPhase("playing")} />}
+      {phase === "briefing" && active && (
+        <Briefing
+          view={active.view}
+          level={run.level}
+          onStart={() => {
+            setActive((a) => (a ? { ...a, startedAt: Date.now() } : a));
+            setPhase("playing");
+          }}
+        />
+      )}
       {phase === "playing" && active && (
         <CaseScreen
           key={active.view.id}
@@ -402,6 +443,7 @@ export default function Game() {
           badges={run.badges}
           score={run.score}
           onContinue={continueFromResult}
+          feedback={<FeedbackCard given={fbGiven} onOpen={() => setFeedbackOpen(true)} />}
         />
       )}
       {(phase === "won" || phase === "lost") && (
@@ -414,6 +456,7 @@ export default function Game() {
           earned={getAchievements().filter((a) => !gameStart.achievements.includes(a))}
           onRestart={startGame}
           onHome={() => setPhase("welcome")}
+          feedback={<FeedbackCard given={fbGiven} onOpen={() => setFeedbackOpen(true)} />}
         />
       )}
     </main>
@@ -452,6 +495,7 @@ function EndScreen(props: {
   earned: AchievementId[];
   onRestart: () => void;
   onHome: () => void;
+  feedback: React.ReactNode;
 }) {
   const { won, score, best, solved, xpStart, earned } = props;
   const [xpNow] = useState(() => getXP());
@@ -512,6 +556,7 @@ function EndScreen(props: {
       <button onClick={() => { sfx.stamp(); props.onRestart(); }} className="shine glow press relative w-full rounded-2xl bg-amber py-4 font-type text-xl text-ink">
         🔎 New game
       </button>
+      <div className="w-full">{props.feedback}</div>
       <button onClick={props.onHome} className="relative text-sm text-mute underline">Back to start</button>
     </div>
   );

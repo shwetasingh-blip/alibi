@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { sfx } from "@/lib/sfx";
 import { ACHIEVEMENTS, getAchievements, getXP, rankFor } from "@/lib/progress";
 import { Dust, MuteButton } from "./fx";
+import { getPlayer, savePlayer, track } from "@/lib/player";
 
 /** A scripted 20-second sample interrogation that loops on the welcome screen. */
 const SAMPLE = [
@@ -54,8 +55,10 @@ const RULES: [string, string][] = [
   ["⭐", "100 per case + 10 per unused question. Hints cost 15. One Lie Detector per game."],
 ];
 
-export default function Welcome({ best, onStart }: { best: number; onStart: () => void }) {
+export default function Welcome({ best, onStart, onFeedback }: { best: number; onStart: () => void; onFeedback: () => void }) {
   const [xp, setXp] = useState(0);
+  const [name, setName] = useState("");
+  const [known, setKnown] = useState(false);
   const [ach, setAch] = useState(0);
   const [rules, setRules] = useState(false);
   useEffect(() => {
@@ -64,7 +67,13 @@ export default function Welcome({ best, onStart }: { best: number; onStart: () =
     setXp(getXP());
     setAch(getAchievements().length);
     setRules(getXP() === 0);
+    const p = getPlayer();
+    if (p) {
+      setName(p.name);
+      setKnown(true);
+    }
   }, []);
+  const nameOk = name.trim().length >= 2;
   const rank = rankFor(xp);
   const total = Object.keys(ACHIEVEMENTS).length;
 
@@ -104,15 +113,40 @@ export default function Welcome({ best, onStart }: { best: number; onStart: () =
         <SampleInterrogation />
       </div>
 
-      <button
-        onClick={() => {
+      <form
+        className="rise relative flex flex-col gap-3"
+        style={{ animationDelay: "0.9s" }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!nameOk) return;
           sfx.stamp();
+          savePlayer(name);
+          track("login");
           onStart();
         }}
-        className="shine glow press relative rounded-2xl bg-amber py-4 font-type text-2xl text-ink"
       >
-        🔎 Start investigation
-      </button>
+        {known ? (
+          <div className="flex items-center justify-between rounded-xl bg-ink-2 px-4 py-3 ring-1 ring-ink-3">
+            <span className="text-sm text-paper/80">🪪 Detective <b className="font-type text-paper">{name}</b></span>
+            <button type="button" onClick={() => setKnown(false)} className="text-xs text-mute underline">Change</button>
+          </div>
+        ) : (
+          <label className="block">
+            <span className="mb-1 block font-type text-xs uppercase tracking-widest text-amber">Your detective name</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={40}
+              autoComplete="nickname"
+              placeholder="e.g. Sherlock"
+              className="w-full rounded-xl bg-ink-2 px-4 py-3 text-lg text-paper outline-none ring-1 ring-ink-3 placeholder:text-mute/60 focus:ring-2 focus:ring-amber"
+            />
+          </label>
+        )}
+        <button type="submit" disabled={!nameOk} className="shine glow press rounded-2xl bg-amber py-4 font-type text-2xl text-ink disabled:opacity-50 disabled:[animation:none]">
+          🔎 Start investigation
+        </button>
+      </form>
 
       <section className="paper relative rounded-xl shadow-xl">
         <button
@@ -153,7 +187,10 @@ export default function Welcome({ best, onStart }: { best: number; onStart: () =
           </div>
         )}
       </section>
-      <p className="relative text-center text-xs text-mute">Suspects are played by AI. Every game writes fresh cases.</p>
+      <p className="relative text-center text-xs text-mute">
+        Suspects are played by AI. Every game writes fresh cases.{" "}
+        <button onClick={onFeedback} className="underline">Give feedback</button>
+      </p>
     </div>
   );
 }
