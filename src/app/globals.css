@@ -1,26 +1,152 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: #14161c;
+  --color-ink-2: #1d2029;
+  --color-ink-3: #2a2e3a;
+  --color-paper: #f3ead7;
+  --color-paper-2: #e7dcc3;
+  --color-amber: #e0a43a;
+  --color-stamp: #c2412d;
+  --color-leaf: #4f9a68;
+  --color-mute: #9aa0ad;
+  --font-sans: var(--font-body);
+  --font-type: var(--font-type);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html, body {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.paper {
+  background: var(--color-paper);
+  color: #2b2620;
+  background-image: repeating-linear-gradient(0deg, transparent 0 27px, rgba(80, 60, 30, 0.06) 27px 28px);
+}
+
+.stamp {
+  font-family: var(--font-type);
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  padding: 0.15em 0.5em;
+  transform: rotate(-6deg);
+  display: inline-block;
+  letter-spacing: 0.08em;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.35s ease-out both; }
+
+@keyframes thump { 0% { opacity: 0; transform: rotate(-6deg) scale(2.2); } 60% { opacity: 1; transform: rotate(-6deg) scale(0.95); } 100% { transform: rotate(-6deg) scale(1); } }
+.thump { animation: thump 0.45s cubic-bezier(.2,.9,.3,1.2) both; }
+
+@keyframes blink { 50% { opacity: 0.25; } }
+.blink { animation: blink 1s step-end infinite; }
+
+/* ---------- Game feel: motion kit ---------- */
+
+/* Film grain + vignette over the whole game */
+.grain::before {
+  content: ""; position: fixed; inset: -50%; z-index: 60; pointer-events: none; opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.8s steps(4) infinite;
+}
+.grain::after {
+  content: ""; position: fixed; inset: 0; z-index: 59; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+}
+@keyframes grain { 0% { transform: translate(0,0); } 25% { transform: translate(-3%,2%); } 50% { transform: translate(2%,-3%); } 75% { transform: translate(-2%,-1%); } 100% { transform: translate(0,0); } }
+
+/* Sweeping detective spotlight behind the welcome screen */
+.spotlight { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.spotlight::before {
+  content: ""; position: absolute; width: 140%; height: 70%; left: -20%; top: -10%;
+  background: radial-gradient(ellipse at center, rgba(224,164,58,0.22), transparent 60%);
+  animation: sweep 9s ease-in-out infinite alternate;
+}
+@keyframes sweep { from { transform: translate(-25%, 0) rotate(-8deg); } to { transform: translate(25%, 25%) rotate(8deg); } }
+
+/* Floating dust in the light */
+.dust { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: rgba(243,234,215,0.5); animation: dust linear infinite; }
+@keyframes dust { from { transform: translateY(0) translateX(0); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(-110vh) translateX(30px); opacity: 0; } }
+
+/* Shiny button sweep + glow pulse */
+.shine { position: relative; overflow: hidden; isolation: isolate; }
+.shine::after {
+  content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; z-index: -1;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent);
+  transform: skewX(-20deg); animation: shine 2.8s ease-in-out infinite;
+}
+@keyframes shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.glow { animation: glow 2s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(224,164,58,0.45), 0 10px 25px -5px rgba(224,164,58,0.3); } 50% { box-shadow: 0 0 0 10px rgba(224,164,58,0), 0 10px 35px -5px rgba(224,164,58,0.55); } }
+.press { transition: transform 0.12s ease; }
+.press:active { transform: scale(0.94); }
+
+/* Cards dealt onto the table */
+@keyframes deal { from { opacity: 0; transform: translateY(40px) rotate(var(--tilt, -4deg)) scale(0.9); } 70% { opacity: 1; transform: translateY(-4px) rotate(calc(var(--tilt, -4deg) * -0.3)) scale(1.02); } to { opacity: 1; transform: rotate(var(--tilt-end, 0deg)); } }
+.deal { animation: deal 0.55s cubic-bezier(.2,.8,.3,1.1) both; }
+@keyframes flipIn { from { opacity: 0; transform: perspective(700px) rotateY(80deg); } to { opacity: 1; transform: perspective(700px) rotateY(0); } }
+.flip-in { animation: flipIn 0.5s ease-out both; }
+@keyframes slideL { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+.slide-in { animation: slideL 0.35s cubic-bezier(.2,.8,.3,1) both; }
+
+/* Popping numbers, shakes, wobbles */
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.pop { animation: pop 0.4s cubic-bezier(.2,.9,.3,1.4); display: inline-block; }
+@keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
+.shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+.wobble { animation: wobble 0.5s ease-in-out 2; display: inline-block; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.bob { animation: bob 2.4s ease-in-out infinite; display: inline-block; }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+.heartbeat { animation: heartbeat 1s ease-in-out infinite; display: inline-block; }
+.danger-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 15; box-shadow: inset 0 0 90px 20px rgba(194,65,45,0.55); animation: blink 1s ease-in-out infinite; }
+
+/* Floating score text */
+@keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -60px) scale(1); } }
+.float-up { position: fixed; left: 50%; animation: floatUp 1.4s ease-out forwards; pointer-events: none; z-index: 70; }
+
+/* Toasts */
+@keyframes toastIn { 0% { opacity: 0; transform: translateY(-30px) scale(0.8); } 60% { opacity: 1; transform: translateY(4px) scale(1.03); } 100% { transform: none; } }
+.toast-in { animation: toastIn 0.45s cubic-bezier(.2,.9,.3,1.2) both; }
+
+/* Typing dots */
+@keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-5px); opacity: 1; } }
+.typing-dot { width: 7px; height: 7px; border-radius: 50%; background: #5a5046; animation: dot 1.1s infinite; }
+
+/* Lie detector scan line */
+@keyframes scan { from { top: -10%; } to { top: 105%; } }
+.scanline { position: absolute; left: 0; right: 0; height: 18%; background: linear-gradient(to bottom, transparent, rgba(79,154,104,0.6), transparent); animation: scan 0.6s linear infinite; pointer-events: none; }
+
+/* Confetti */
+@keyframes confetti { 0% { transform: translate3d(0,0,0) rotate(0); opacity: 1; } 100% { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); opacity: 0.9; } }
+.confetti { position: fixed; top: -12px; width: 9px; height: 14px; z-index: 80; pointer-events: none; animation: confetti var(--dur) cubic-bezier(.25,.6,.4,1) forwards; }
+
+/* Verdict overlay */
+@keyframes spot { from { clip-path: circle(0% at 50% 42%); } to { clip-path: circle(75% at 50% 42%); } }
+.spot-open { animation: spot 0.6s ease-out both; }
+@keyframes zoomIn { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+.zoom-in { animation: zoomIn 0.5s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes gavel { 0% { transform: rotate(-60deg); } 60% { transform: rotate(12deg); } 75% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+.gavel { animation: gavel 0.5s cubic-bezier(.5,0,.5,1.4) both; transform-origin: 80% 80%; display: inline-block; }
+@keyframes drumroll { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px) rotate(-1deg); } 75% { transform: translateX(2px) rotate(1deg); } }
+.drumroll { animation: drumroll 0.12s linear infinite; }
+
+/* XP bar fill */
+@keyframes fillBar { from { width: var(--from, 0%); } to { width: var(--to); } }
+.fill-bar { animation: fillBar 1.4s cubic-bezier(.2,.8,.3,1) 0.3s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .thump, .blink, .deal, .flip-in, .slide-in, .pop, .shake, .wobble, .bob, .heartbeat, .glow, .float-up, .toast-in,
+  .typing-dot, .scanline, .confetti, .spot-open, .zoom-in, .gavel, .drumroll, .fill-bar, .dust { animation: none !important; }
+  .shine::after, .grain::before, .spotlight::before { animation: none; }
+  .confetti, .dust { display: none; }
 }

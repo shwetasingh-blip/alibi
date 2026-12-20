@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Alibi: Catch the Liar
 
-## Getting Started
+A short mobile detective game. Each level is a new case; AI-played suspects tell their stories and the culprit lies. Question them, find the contradiction, then accuse the culprit **and** the clue that proves it.
 
-First, run the development server:
+## Run it
 
 ```bash
+npm install
+cp .env.example .env.local   # add GEMINI_API_KEY (or ANTHROPIC_API_KEY) and ALIBI_SECRET
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`src/lib/llm.ts` picks the provider: Gemini if `GEMINI_API_KEY` is set, else Claude if `ANTHROPIC_API_KEY` is set. If a Gemini model is overloaded (503/429/504) it tries a backup model; if every AI call fails, that answer or case falls back to offline. With no API key at all, the game runs in **offline mode**: six pre-written cases (two per level) and keyword-matched suspect answers. Add `?debug=1` to the URL to see, under each answer, whether it came from the AI and which case-file chunks retrieval picked.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`npm run try-ai -- 2` runs a live AI test for a level (generates and validates a case, questions suspects, tries a prompt-injection, gets a hint). `npm run check` checks every offline case against the validator and runs retrieval spot checks.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How the AI is built in
 
-## Learn More
+| Part | File | What it does |
+|---|---|---|
+| Case Generator (LLM: Gemini Flash-Lite, or `claude-opus-5-5`) | `src/lib/ai.ts` → `generateCase` | Writes a full case file as structured JSON (schema in `src/lib/types.ts`), with difficulty passed in. |
+| Validator (code) | `src/lib/validate.ts` | Exactly one culprit, culprit's alibi is a lie, ≥2 proof clues that point to them, red herrings never point at the culprit, an innocent witness contradicts the culprit. Bad case → one repair attempt with the problems listed → else an offline case. |
+| Suspect Agents (LLM: Gemini Flash-Lite, or `claude-haiku-5-5`) | `src/lib/ai.ts` → `suspectReplyAI` | Answers in character from retrieved facts only. Returns `{reply, truthful}`; the truth flag powers the Lie Detector. A guard stops the culprit from confessing. |
+| Case-file retrieval (RAG) | `src/lib/retrieval.ts` | Splits the case into chunks, keeps only what *this* suspect may know (own facts, events they witnessed, public clues, own past answers), scores them against the question (rare-word overlap + time, name and topic matches) and puts the top 5 plus pinned persona/alibi/last answers in the prompt. Innocent suspects never receive the culprit's identity, so it can't leak. |
+| Adaptive difficulty (code) | `src/lib/scoring.ts` | A skill score moves with results (fast clean solves up, wrong accusations down) and shifts how careful the next culprit is. |
+| Hint helper (LLM) | `src/lib/ai.ts` → `hintAI` | One nudge, never names the culprit (filtered in code). |
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Case files are encrypted (AES-256-GCM, `src/lib/seal.ts`) before they reach the browser, so the culprit can't be read from dev tools. The accusation is checked by code, never by the LLM.
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Import the repo on Vercel and set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) and `ALIBI_SECRET` (any long random string) as environment variables.
