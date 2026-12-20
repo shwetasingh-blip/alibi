@@ -113,8 +113,9 @@ export async function loadEvents(): Promise<GameEvent[]> {
 
 /** Passcode for the results page: ADMIN_KEY if set, otherwise derived from the server secret (one-way). */
 export function adminKey(): string {
-  if (process.env.ADMIN_KEY) return process.env.ADMIN_KEY;
-  const secret = process.env.ALIBI_SECRET || process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY || "alibi-local-dev-secret";
+  if (process.env.ADMIN_KEY?.trim()) return process.env.ADMIN_KEY.trim();
+  // Trimmed: a key pasted into a dashboard often picks up a stray space or newline.
+  const secret = (process.env.ALIBI_SECRET || process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY || "alibi-local-dev-secret").trim();
   return createHash("sha256").update(`alibi-admin:${secret}`).digest("hex").slice(0, 10);
 }
 
