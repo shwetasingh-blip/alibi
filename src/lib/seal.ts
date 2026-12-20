@@ -7,7 +7,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  * only the server can open it, so the culprit stays hidden even in dev tools.
  */
 function key(): Buffer {
-  const secret = process.env.ALIBI_SECRET || process.env.ANTHROPIC_API_KEY || "alibi-local-dev-secret";
+  // Any server-only secret works; the API keys are fallbacks so a deploy with just one key is still safe.
+  const secret = process.env.ALIBI_SECRET || process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY || "alibi-local-dev-secret";
   return createHash("sha256").update(secret).digest();
 }
 

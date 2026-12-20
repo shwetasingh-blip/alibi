@@ -29,4 +29,4 @@ Case files are encrypted (AES-256-GCM, `src/lib/seal.ts`) before they reach the 
 
 ## Deploy on Vercel
 
-Import the repo on Vercel and set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) and `ALIBI_SECRET` (any long random string) as environment variables.
+Import the repo on Vercel and set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) as an environment variable. Optionally set `ALIBI_SECRET` (any long random string) to encrypt case files with a key separate from the API key.
